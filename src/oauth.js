@@ -9,7 +9,8 @@
 //   3. POST /register                                   -> dynamic client registration (public client)
 //   4. GET  /authorize                                  -> a page showing which roadmap and role you are connecting; "Allow" returns a code
 //   5. POST /token                                      -> exchanges the code (PKCE checked) for a token
-// Access to a roadmap is still decided by the key in the connector address, on every request.
+// Access to a roadmap is still decided by the person's key, on every request. With the short address
+// (/mcp) the person pastes their connector address on the authorize page, and the token carries it.
 
 import { token } from './shared.js';
 
@@ -76,6 +77,21 @@ button.primary{background:#0b4ea2;color:#fff;border-color:#0b4ea2}.small{font-si
 <body><div class="card"><div class="brand">IIM Kozhikode Roadmap Studio</div>${body}</div></body></html>`, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'x-frame-options': 'DENY' } });
 }
 
+
+const FIELDS = ['response_type', 'client_id', 'redirect_uri', 'state', 'code_challenge', 'code_challenge_method', 'resource', 'scope'];
+const hiddenFields = (q) => FIELDS.map((k) => `<input type="hidden" name="${k}" value="${esc(q.get(k) || '')}">`).join('');
+
+// The short connector address (/mcp) does not say which roadmap: ask for the person's connector address
+function addressForm(q, target, problem) {
+  return page('Connect your AI assistant', `<h1>Which roadmap?</h1>
+    <p>An AI app (<b>${esc(target.host)}</b>) wants to connect to IIM Kozhikode Roadmap Studio. Paste <b>your connector address</b>: it says which roadmap to open and with what access.</p>
+    <p class="small">Find it in the Studio under <i>Review and share → Your AI assistant</i>, or in the invitation from the roadmap owner. It looks like <code>…/mcp/AbC123/xYz…</code>.</p>
+    ${problem ? `<p class="err">${esc(problem)}</p>` : ''}
+    <form method="post" action="/authorize">${hiddenFields(q)}
+      <input name="address" required autocomplete="off" spellcheck="false" placeholder="https://…/mcp/…/…" style="width:100%;box-sizing:border-box;font:inherit;padding:9px 10px;border:1px solid #c9d1db;border-radius:8px">
+      <div class="row"><button name="decision" value="deny" formnovalidate>Cancel</button><button class="primary" name="decision" value="check">Continue</button></div></form>`);
+}
+
 export async function handleOAuth(req, env, url) {
   const origin = url.origin;
   const p = url.pathname;
@@ -119,29 +135,37 @@ export async function handleOAuth(req, env, url) {
     try { target = new URL(redirect); } catch { return page('Cannot connect', '<h1>Cannot connect</h1><p class="err">The AI app did not send a valid return address.</p>'); }
     if (!challenge || method !== 'S256') return page('Cannot connect', '<h1>Cannot connect</h1><p class="err">The AI app must use PKCE (S256).</p>');
 
-    // What is being connected: read the roadmap and the person's role from the connector address
-    const mcp = resource ? parseMcp(resource, origin) : null;
-    let who = null;
+    // What is being connected. A personal connector address (/mcp/<roadmap>/<key>) says it all;
+    // with the short address (/mcp) the person pastes their connector address on this page.
+    const fromResource = resource ? parseMcp(resource, origin) : null;
+    const pasted = q.get('address') ? parseMcp(q.get('address').trim(), origin) : null;
+    const mcp = fromResource || pasted;
+    let who = null, problem = '';
+    if (q.get('address') && !pasted) problem = 'That is not a connector address from this site. It looks like ' + origin + '/mcp/… and is shown in the Studio under Review and share → Your AI assistant.';
     if (mcp) {
       const stub = env.ROOMS.get(env.ROOMS.idFromName(mcp.id));
       who = await stub.describeKey(mcp.key);
-      if (!who.ok) return page('Cannot connect', `<h1>This connector address does not work</h1><p class="err">${esc(who.error)}</p><p class="small">Copy the address again from the Studio (Review and share → Your AI assistant), or ask the roadmap owner for a new link.</p>`);
+      if (!who.ok) {
+        if (fromResource) return page('Cannot connect', `<h1>This connector address does not work</h1><p class="err">${esc(who.error)}</p><p class="small">Copy the address again from the Studio (Review and share → Your AI assistant), or ask the roadmap owner for a new link.</p>`);
+        problem = who.error; who = null;
+      }
     }
 
-    if (req.method === 'POST' && q.get('decision')) {
+    if (req.method === 'POST' && q.get('decision') && q.get('decision') !== 'check') {
       if (q.get('decision') !== 'allow') {
         target.searchParams.set('error', 'access_denied');
         if (state) target.searchParams.set('state', state);
         return Response.redirect(target.toString(), 302);
       }
-      const code = await sign(env, { c: challenge, r: redirect, cl: client, res: resource, exp: Date.now() + CODE_TTL_MS, n: token(8) });
+      if (!who) return addressForm(q, target, problem || 'Paste your connector address to continue.');
+      const code = await sign(env, { c: challenge, r: redirect, cl: client, res: resource, id: mcp.id, k: mcp.key, exp: Date.now() + CODE_TTL_MS, n: token(8) });
       target.searchParams.set('code', code);
       if (state) target.searchParams.set('state', state);
       return Response.redirect(target.toString(), 302);
     }
 
-    const hidden = ['response_type', 'client_id', 'redirect_uri', 'state', 'code_challenge', 'code_challenge_method', 'resource', 'scope']
-      .map((k) => `<input type="hidden" name="${k}" value="${esc(q.get(k) || '')}">`).join('');
+    if (!who) return addressForm(q, target, problem);
+    const hidden = hiddenFields(q) + (pasted ? `<input type="hidden" name="address" value="${esc(q.get('address'))}">` : '');
     const detail = who
       ? `<div class="box"><b>${esc(who.title)}</b><br>As: ${esc(who.name || 'the shared ' + who.role.toLowerCase() + ' link')} · ${esc(who.role)}</div>`
       : '<div class="box">Your connector address (with its key) decides which roadmap and what access the assistant gets.</div>';
@@ -157,8 +181,15 @@ export async function handleOAuth(req, env, url) {
     if (ct.includes('application/json')) { const b = await req.json().catch(() => ({})); q = new URLSearchParams(Object.entries(b).map(([k, v]) => [k, String(v)])); }
     else q = new URLSearchParams(await req.text());
     const grant = q.get('grant_type');
-    const issue = () => json(200, { access_token: 'rsat_' + token(40), token_type: 'Bearer', expires_in: 60 * 60 * 24 * 30, refresh_token: 'rsrt_' + token(40), scope: 'roadmap' });
-    if (grant === 'refresh_token') return q.get('refresh_token') ? issue() : json(400, { error: 'invalid_grant' });
+    const issue = async (id, k) => json(200, {
+      access_token: 'rsat.' + (await sign(env, { t: 'a', id, k, exp: Date.now() + 30 * 86400000 })),
+      token_type: 'Bearer', expires_in: 60 * 60 * 24 * 30,
+      refresh_token: 'rsrt.' + (await sign(env, { t: 'r', id, k })), scope: 'roadmap',
+    });
+    if (grant === 'refresh_token') {
+      const r = await unsign(env, String(q.get('refresh_token') || '').replace(/^rsrt\./, ''));
+      return r && r.t === 'r' ? issue(r.id, r.k) : json(400, { error: 'invalid_grant', error_description: 'Connect again.' });
+    }
     if (grant !== 'authorization_code') return json(400, { error: 'unsupported_grant_type' });
     const c = await unsign(env, q.get('code'));
     if (!c || c.exp < Date.now()) return json(400, { error: 'invalid_grant', error_description: 'The code is invalid or expired. Try connecting again.' });
@@ -166,10 +197,19 @@ export async function handleOAuth(req, env, url) {
     const verifier = q.get('code_verifier') || '';
     const digest = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
     if (!verifier || digest !== c.c) return json(400, { error: 'invalid_grant', error_description: 'PKCE check failed.' });
-    return issue();
+    return issue(c.id, c.k);
   }
 
   return null;
+}
+
+// The roadmap and key carried by an access token from /token, or null
+export async function tokenTarget(env, bearer) {
+  const t = String(bearer || '');
+  if (!t.startsWith('rsat.')) return null;
+  const v = await unsign(env, t.slice(5));
+  if (!v || v.t !== 'a' || !v.id || !v.k || (v.exp && v.exp < Date.now())) return null;
+  return { id: v.id, key: v.k };
 }
 
 export const isOAuthPath = (p) => p.startsWith('/.well-known/oauth-') || p.startsWith('/.well-known/openid-configuration') || p === '/register' || p === '/authorize' || p === '/token';

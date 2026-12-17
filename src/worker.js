@@ -24,12 +24,14 @@
 //   POST /api/rm/:id/member/:mid/revoke       -> owner removes that person's access
 //   POST /api/rm/:id/draft/:did               -> owner marks an AI draft as loaded or dismissed
 // MCP (Streamable HTTP, JSON responses):
-//   POST /mcp/:id/:key        or   POST /mcp  with  Authorization: Bearer <id>.<key>
+//   POST /mcp/:id/:key   (personal connector address)
+//   POST /mcp            with a token from the OAuth flow (the person pasted their connector address on /authorize)
+//                        or with Authorization: Bearer <id>.<key>
 // OAuth front door for MCP clients that require it (see oauth.js):
 //   /.well-known/oauth-protected-resource[/...], /.well-known/oauth-authorization-server, /register, /authorize, /token
 
 import { token } from './shared.js';
-import { handleOAuth, isOAuthPath } from './oauth.js';
+import { handleOAuth, isOAuthPath, tokenTarget } from './oauth.js';
 export { RoadmapRoom } from './room.js';
 
 const AI_HOSTS = new Set(['api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
@@ -126,8 +128,13 @@ async function mcp(req, env, url) {
   const parts = url.pathname.replace(/^\/+|\/+$/g, '').split('/'); // ['mcp', id?, key?]
   let id = roomId(parts[1]), key = parts[2] || '';
   const auth = req.headers.get('authorization') || '';
-  const bearer = auth.match(/^Bearer\s+([A-Za-z0-9]+)\.([A-Za-z0-9]+)\s*$/i);
-  if ((!id || !key) && bearer) { id = roomId(bearer[1]); key = bearer[2]; }
+  if (!id || !key) {
+    const raw = auth.replace(/^Bearer\s+/i, '').trim();
+    const fromToken = await tokenTarget(env, raw); // signed in through /authorize with the short address
+    const plain = raw.match(/^([A-Za-z0-9]+)\.([A-Za-z0-9]+)$/); // Authorization: Bearer <roadmap-id>.<key>
+    if (fromToken) { id = roomId(fromToken.id); key = fromToken.key; }
+    else if (plain) { id = roomId(plain[1]); key = plain[2]; }
+  }
 
   if (req.method !== 'POST') {
     return json(405, { ok: false, error: 'This is the MCP connector of IIM Kozhikode Roadmap Studio. Add this address as a remote MCP server (custom connector) in your AI assistant; it is not a web page.' }, Object.assign({ allow: 'POST, OPTIONS' }, MCP_CORS));
