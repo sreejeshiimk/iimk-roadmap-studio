@@ -25,8 +25,11 @@
 //   POST /api/rm/:id/draft/:did               -> owner marks an AI draft as loaded or dismissed
 // MCP (Streamable HTTP, JSON responses):
 //   POST /mcp/:id/:key        or   POST /mcp  with  Authorization: Bearer <id>.<key>
+// OAuth front door for MCP clients that require it (see oauth.js):
+//   /.well-known/oauth-protected-resource[/...], /.well-known/oauth-authorization-server, /register, /authorize, /token
 
 import { token } from './shared.js';
+import { handleOAuth, isOAuthPath } from './oauth.js';
 export { RoadmapRoom } from './room.js';
 
 const AI_HOSTS = new Set(['api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'openrouter.ai']);
@@ -135,7 +138,8 @@ async function mcp(req, env, url) {
   if (body.bad) return json(400, rpcError(null, -32700, 'Parse error: the body is not JSON'), MCP_CORS);
   if (!id || !key) {
     const one = Array.isArray(body) ? body[0] : body;
-    return json(401, rpcError(one && one.id, -32001, 'No roadmap connection key. Use the personal connector URL from the roadmap owner (Review and share → People and AI connections), or send "Authorization: Bearer <roadmap-id>.<key>".'), MCP_CORS);
+    return json(401, rpcError(one && one.id, -32001, 'No roadmap connection key. Use the personal connector URL from the roadmap owner (Review and share → People and AI connections), or send "Authorization: Bearer <roadmap-id>.<key>".'),
+      Object.assign({ 'www-authenticate': `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource/mcp"` }, MCP_CORS));
   }
 
   const stub = env.ROOMS.get(env.ROOMS.idFromName(id));
@@ -164,6 +168,7 @@ export default {
     try {
       if (url.pathname.startsWith('/api/')) return await api(req, env, url);
       if (url.pathname === '/mcp' || url.pathname.startsWith('/mcp/')) return await mcp(req, env, url);
+      if (isOAuthPath(url.pathname)) { const r = await handleOAuth(req, env, url); if (r) return r; }
     } catch (e) {
       return fail(500, 'Server error: ' + (e && e.message ? e.message : String(e)));
     }

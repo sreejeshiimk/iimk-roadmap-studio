@@ -131,6 +131,30 @@ export class RoadmapRoom extends DurableObject {
     return out;
   }
 
+  // ------------------------------------------------------------------ OAuth helpers (see oauth.js)
+  // A random secret kept in one dedicated object, used to sign short-lived authorization codes
+  async oauthSecret() {
+    let s = await this.ctx.storage.get('oauthSecret');
+    if (!s) { s = token(48); await this.ctx.storage.put('oauthSecret', s); }
+    return s;
+  }
+
+  // For the "Connect your AI assistant?" page: which roadmap and which role a key opens. Changes nothing.
+  async describeKey(key) {
+    const r = await this.load();
+    if (!r) return { ok: false, error: 'This roadmap does not exist or was deleted.' };
+    const h = await sha256(key || '');
+    const k = r.meta.keys;
+    const c = (r.doc.inputs && r.doc.inputs.context) || {};
+    const title = [c.company, c.product].filter(Boolean).join(' · ') || 'Untitled roadmap';
+    if (h === k.owner) return { ok: true, title, role: 'Owner', name: c.owner || '' };
+    if (h === k.team) return { ok: true, title, role: 'Team member', name: '' };
+    if (h === k.view) return { ok: true, title, role: 'Viewer', name: '' };
+    const m = r.members.find((x) => x.keyHash === h && !x.revoked);
+    if (!m) return { ok: false, error: 'This connector key is not valid for this roadmap. It may have been replaced.' };
+    return { ok: true, title, role: ROLE_LABEL[m.role], name: m.name };
+  }
+
   // ------------------------------------------------------------------ RPC entry points (called by the Worker)
   async create(id, doc, by) {
     try { return { status: 200, body: await this.createRoom(id, doc, by) }; }

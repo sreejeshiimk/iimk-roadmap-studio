@@ -288,7 +288,7 @@ async function callTool(room, a, name, args) {
     const S2 = { comments: r.comments.filter((c) => c.status === 'open' && !c.parentId).length, suggestions: r.suggestions.filter((s) => s.status === 'pending').length };
     const myName = a.member ? a.member.name : null;
     const out = {
-      actingFor: myName ? { name: myName, role: ROLE_LABEL[role], team: a.member.team || undefined, access: 'personal connection' } : { role: ROLE_LABEL[role], access: 'shared ' + ({ owner: 'owner', team: 'team', view: 'viewer' }[a.shared]) + ' link (not tied to a name: pass your_name when you post)' },
+      actingFor: myName ? { name: myName, role: ROLE_LABEL[role], team: a.member.team || undefined, access: 'personal connection' } : a.shared === 'owner' ? { name: ws.inputs.context.owner || 'Owner', role: 'Owner', access: 'owner link' } : { role: ROLE_LABEL[role], access: 'shared ' + ({ team: 'team', view: 'viewer' }[a.shared]) + ' link (not tied to a name' + (role === 'viewer' ? ')' : ': pass your_name when you post)') },
       roadmap: titleOf(ws), horizon: ws.inputs.context.horizon || undefined, owner: ws.inputs.context.owner || undefined,
       status: { draft: 'Draft', review: 'Shared for review', baselined: 'Baseline approved', published: 'Published to audiences' }[ws.meta.status] || ws.meta.status,
       baselineVersion: ws.meta.baselineVersion || undefined, revision: r.meta.rev, updatedAt: r.meta.updatedAt,
