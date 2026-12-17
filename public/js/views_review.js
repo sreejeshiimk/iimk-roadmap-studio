@@ -99,10 +99,11 @@
       <label class="f"><span>Your connector address. Keep it private: anyone with it has your access.</span><div class="linkbox"><input readonly value="${esc(url)}" onclick="this.select()"><button class="btn sm" type="button" data-copy="${esc(url)}">Copy</button></div></label>
       ${opts.shared && role !== 'owner' ? '<div class="note small">This is a shared link, so it is not tied to your name: your assistant will ask for your name when it posts. Ask the roadmap owner for a personal link.</div>' : ''}
       <details class="small" ${opts.open ? 'open' : ''}><summary><b>How to add it</b></summary><ul style="margin:6px 0 0;padding-left:18px">
-        <li><b>Claude</b> (web, desktop or mobile): open <i>Customize</i> (or <i>Settings</i>) → <i>Connectors</i> → <i>Add custom connector</i>. Name it "IIMK Roadmap", paste the address, leave the OAuth fields empty and press Add. In a chat, switch the connector on from the tools menu.</li>
+        <li><b>Claude</b> (web, desktop or mobile): open <i>Customize</i> (or <i>Settings</i>) → <i>Connectors</i> → <i>Add custom connector</i>. Name it "IIMK Roadmap", paste the address, leave the OAuth fields empty and press Add, then <i>Connect</i>. A page "Connect your AI assistant?" opens: check the roadmap and your role, and press <i>Allow</i>. In a chat, switch the connector on from the tools menu.</li>
         <li><b>ChatGPT</b>: turn on <i>Developer mode</i> in the apps (connectors) settings, then create an app for a custom MCP server with this address and <i>No authentication</i>. Add it to a chat from the + menu. Plans and menu names vary; see OpenAI's help on developer mode.</li>
         <li><b>Claude Code</b>: <code>claude mcp add --transport http iimk-roadmap ${esc(url)}</code></li>
-        <li><b>Cursor, VS Code and other MCP apps</b>: add a remote MCP server (Streamable HTTP) with this URL. No headers or sign-in are needed.</li></ul></details>
+        <li><b>Cursor, VS Code and other MCP apps</b>: add a remote MCP server (Streamable HTTP) with this URL. No headers are needed; if the app asks you to sign in, press <i>Allow</i> on the page that opens.</li>
+        <li class="small muted">Shorter address: <code>${esc(location.origin)}/mcp</code> also works. When you connect, the page that opens asks you to paste the address above, once.</li></ul></details>
       ${tries.length ? `<p class="small" style="margin:8px 0 0"><b>Then try:</b> ${tries.map((t) => `“${esc(t)}”`).join(' · ')}</p>` : ''}`;
   };
 
