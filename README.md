@@ -54,7 +54,11 @@ npx wrangler dev        # http://localhost:8787 with local storage
 
 ## The MCP connector
 
-Address: `https://<your-site>/mcp/<roadmap-id>/<key>` (Streamable HTTP, JSON responses, no sign-in). The key is the person's own key, so the assistant has exactly that person's access. Clients that prefer a header can use `https://<your-site>/mcp` with `Authorization: Bearer <roadmap-id>.<key>`.
+Address: `https://<your-site>/mcp/<roadmap-id>/<key>` (Streamable HTTP, JSON responses). The key is the person's own key, so the assistant has exactly that person's access.
+
+- Clients that always sign in first (Claude's custom connectors, for example) go through a small OAuth 2.1 flow on the site: discovery, dynamic registration, a "Connect your AI assistant?" page showing the roadmap and role, and a PKCE-checked token. The key still decides access on every request.
+- The short address `https://<your-site>/mcp` also works: on the "Connect your AI assistant?" page the person pastes their connector address once, and the token carries it.
+- Clients that prefer a header can send `Authorization: Bearer <roadmap-id>.<key>` to `https://<your-site>/mcp`.
 
 | Tool | Owner | Team member | Viewer |
 |---|---|---|---|
