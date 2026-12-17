@@ -8,7 +8,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "none",
-    "run_worker_first": ["/api/*", "/mcp", "/mcp/*"]
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*", "/.well-known/*", "/register", "/authorize", "/token"]
   },
   "durable_objects": {
     "bindings": [{ "name": "ROOMS", "class_name": "RoadmapRoom" }]
