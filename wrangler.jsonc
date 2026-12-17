@@ -1,0 +1,18 @@
+{
+  // IIM Kozhikode Roadmap Studio - Cloudflare Workers configuration
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "iimk-roadmap-studio",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    "run_worker_first": ["/api/*", "/mcp", "/mcp/*"]
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "ROOMS", "class_name": "RoadmapRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RoadmapRoom"] }],
+  "observability": { "enabled": true }
+}

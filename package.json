@@ -1,0 +1,16 @@
+{
+  "name": "iimk-roadmap-studio",
+  "version": "3.0.0",
+  "description": "IIM Kozhikode Roadmap Studio: build a product roadmap from your inputs with AI that suggests and you approve, review it with your stakeholders, and connect AI assistants through MCP. Developed by Prof. Sreejesh S.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "check": "wrangler deploy --dry-run --outdir .wrangler/dry-run"
+  },
+  "author": "Prof. Sreejesh S, IIM Kozhikode",
+  "devDependencies": {
+    "wrangler": "^4.175.0"
+  }
+}
