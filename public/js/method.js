@@ -334,7 +334,8 @@ ${doc.text.slice(0, 60000)}`,
   function draft(step, ws) {
     const I = ws.inputs, items = [], gaps = [];
     if (step === 'vision') {
-      const notes = String(I.context.visionNotes || '').split(/\n+/).map((s) => s.replace(/^[-•*\d.)\s]+/, '').trim()).filter((s) => s.length > 15);
+      // one option per line; drop list markers and a short leading label such as "Draft 1:" or "Meera's draft from her notes:"
+      const notes = String(I.context.visionNotes || '').split(/\n+/).map((s) => s.replace(/^[-•*\d.)\s]+/, '').replace(/^[^:.!?]{2,45}:\s+(?=\S)/, '').trim()).filter((s) => s.length > 15);
       notes.slice(0, 3).forEach((v, i) => items.push(item({ vision: v, why: 'Taken from your vision notes.' }, { checked: i === 0, why: 'From the vision notes in Company and product context.' })));
       if (!notes.length) gaps.push('No vision notes in your inputs. Write the vision yourself, or use AI.');
     }
