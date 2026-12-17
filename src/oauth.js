@@ -82,8 +82,10 @@ export async function handleOAuth(req, env, url) {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type, authorization, mcp-protocol-version' } });
 
   if (p.startsWith('/.well-known/oauth-protected-resource')) {
-    const rest = p.slice('/.well-known/oauth-protected-resource'.length) || '/mcp';
-    return json(200, { resource: origin + rest, authorization_servers: [origin], scopes_supported: ['roadmap'], bearer_methods_supported: ['header'], resource_name: 'IIM Kozhikode Roadmap Studio' });
+    // RFC 9728: the resource is the URL this metadata was requested for. At the site root that is the site itself,
+    // which every connector address on this site starts with.
+    const rest = p.slice('/.well-known/oauth-protected-resource'.length);
+    return json(200, { resource: rest && rest !== '/' ? origin + rest : origin, authorization_servers: [origin], scopes_supported: ['roadmap'], bearer_methods_supported: ['header'], resource_name: 'IIM Kozhikode Roadmap Studio' });
   }
   if (p === '/.well-known/oauth-authorization-server' || p.startsWith('/.well-known/oauth-authorization-server/') || p === '/.well-known/openid-configuration' || p.startsWith('/.well-known/openid-configuration/')) {
     return json(200, metadata(origin));

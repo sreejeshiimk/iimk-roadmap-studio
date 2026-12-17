@@ -139,7 +139,7 @@ async function mcp(req, env, url) {
   if (!id || !key) {
     const one = Array.isArray(body) ? body[0] : body;
     return json(401, rpcError(one && one.id, -32001, 'No roadmap connection key. Use the personal connector URL from the roadmap owner (Review and share → People and AI connections), or send "Authorization: Bearer <roadmap-id>.<key>".'),
-      Object.assign({ 'www-authenticate': `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource/mcp"` }, MCP_CORS));
+      Object.assign({ 'www-authenticate': `Bearer resource_metadata="${url.origin}/.well-known/oauth-protected-resource"` }, MCP_CORS));
   }
 
   const stub = env.ROOMS.get(env.ROOMS.idFromName(id));
